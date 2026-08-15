@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To-Do</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <h1>To-Do</h1>
+
+    <form id="add-form" class="add-form">
+      <input type="text" id="new-item-input" placeholder="Add a task…" autocomplete="off" required />
+      <button type="submit">Add</button>
+    </form>
+
+    <ul id="item-list" class="item-list"></ul>
+
+    <p id="empty-state" class="empty-state" hidden>Nothing here yet — add your first task above.</p>
+
+    <footer class="footer">
+      <span id="item-count">0 items</span>
+      <button id="clear-completed" type="button">Clear completed</button>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
