@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vehicle Maintenance Log</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <h1>Vehicle Maintenance Log</h1>
+
+    <section class="card">
+      <h2>Dashboard</h2>
+      <div id="stat-tiles" class="stat-tiles"></div>
+      <div id="timeline-chart" class="chart-mount"></div>
+    </section>
+
+    <section class="card">
+      <h2>Fuel Log</h2>
+      <form id="fuel-form" class="grid-form">
+        <label class="field-1">Date
+          <input type="date" id="fuel-date" required />
+        </label>
+        <label class="field-2">Odometer (km)
+          <input type="number" id="fuel-odometer" min="0" step="1" placeholder="e.g. 45210" required />
+        </label>
+        <label class="field-3">Litres topped up
+          <input type="number" id="fuel-litres" min="0" step="0.01" placeholder="e.g. 40.5" required />
+        </label>
+        <label class="field-4">Amount topped up
+          <input type="number" id="fuel-amount" min="0" step="0.01" placeholder="e.g. 55.00" required />
+        </label>
+        <button type="submit">Add entry</button>
+      </form>
+
+      <div class="table-wrap">
+        <table id="fuel-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Odometer (km)</th>
+              <th>Litres</th>
+              <th>Amount</th>
+              <th>Km since last top-up</th>
+              <th>km / L</th>
+              <th>Cost / km</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="fuel-tbody"></tbody>
+        </table>
+        <p id="fuel-empty" class="empty-state" hidden>No fuel entries yet — add your first top-up above.</p>
+      </div>
+
+      <div class="csv-actions">
+        <button type="button" id="export-csv">Export CSV</button>
+        <label class="file-btn">
+          Import CSV
+          <input type="file" id="import-csv" accept=".csv" hidden />
+        </label>
+      </div>
+
+      <div class="fuel-charts">
+        <div class="chart-block">
+          <h3>Amount per top-up</h3>
+          <div id="cost-chart" class="chart-mount"></div>
+        </div>
+        <div class="chart-block">
+          <h3>Distance per top-up (km)</h3>
+          <div id="km-chart" class="chart-mount"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Service</h2>
+      <p class="hint">Service is due every 25,000 km.</p>
+      <form id="service-form" class="grid-form">
+        <label class="field-5">Last service date
+          <input type="date" id="service-date" />
+        </label>
+        <label class="field-6">Last service odometer (km)
+          <input type="number" id="service-odometer" min="0" step="1" />
+        </label>
+        <button type="submit">Save</button>
+      </form>
+      <div id="service-status" class="status-block"></div>
+    </section>
+
+    <section class="card">
+      <h2>Insurance &amp; Road Tax</h2>
+      <form id="documents-form" class="grid-form">
+        <label class="field-7">Insurance due date
+          <input type="date" id="insurance-date" />
+        </label>
+        <label class="field-8">Road tax due date
+          <input type="date" id="roadtax-date" />
+        </label>
+        <button type="submit">Save</button>
+      </form>
+      <div id="documents-status" class="status-block"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
