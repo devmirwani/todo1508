@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Vehicle Maintenance Log
-// Plain state -> render, persisted to localStorage. No frameworks, no build step.
+// Plain state -> render, persisted through the local SQLite API.
 //
 // State:
 //   fuelLog    : [{ id, date, odometer, amount, litres }]   sorted by odometer for display
@@ -12,43 +12,41 @@
 
 const SERVICE_INTERVAL_KM = 25000;
 
-const STORAGE_KEYS = {
-  fuel: 'vm-fuel-log',
-  service: 'vm-service',
-  documents: 'vm-documents',
-};
+let fuelLog = [];
+let maintenanceLog = [];
+let service = { lastServiceDate: '', lastServiceOdometer: '' };
+let documents = { insuranceDate: '', roadTaxDate: '', insuranceCost: 0, roadTaxCost: 0 };
 
-let fuelLog = loadJSON(STORAGE_KEYS.fuel, []);
-let service = loadJSON(STORAGE_KEYS.service, { lastServiceDate: '', lastServiceOdometer: '' });
-let documents = loadJSON(STORAGE_KEYS.documents, { insuranceDate: '', roadTaxDate: '' });
-
-function loadJSON(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`/api${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (!response.ok) throw new Error(await response.text() || `Request failed (${response.status})`);
+  return response.json();
 }
-function saveJSON(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
+
+async function loadState() {
+  const state = await apiRequest('/state');
+  fuelLog = state.fuelLog;
+  maintenanceLog = state.maintenanceLog;
+  service = state.service;
+  documents = state.documents;
 }
 
 // ---------------------------------------------------------------------------
 // Fuel log
 // ---------------------------------------------------------------------------
 
-function saveFuelLog() { saveJSON(STORAGE_KEYS.fuel, fuelLog); }
-
-function addFuelEntry(entry) {
-  fuelLog.push({ id: crypto.randomUUID(), ...entry });
-  saveFuelLog();
+async function addFuelEntry(entry) {
+  const saved = await apiRequest('/fuel', { method: 'POST', body: JSON.stringify(entry) });
+  fuelLog.push(saved);
   render();
 }
 
-function deleteFuelEntry(id) {
+async function deleteFuelEntry(id) {
+  await apiRequest(`/fuel/${encodeURIComponent(id)}`, { method: 'DELETE' });
   fuelLog = fuelLog.filter((e) => e.id !== id);
-  saveFuelLog();
   render();
 }
 
@@ -116,7 +114,7 @@ function exportFuelCSV() {
   URL.revokeObjectURL(url);
 }
 
-function importFuelCSV(text) {
+async function importFuelCSV(text) {
   const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
   if (!lines.length) return;
   // Skip a header row if the first cell isn't a date.
@@ -132,8 +130,8 @@ function importFuelCSV(text) {
     imported.push({ id: crypto.randomUUID(), date, odometer, litres, amount });
   }
   if (imported.length) {
-    fuelLog = fuelLog.concat(imported);
-    saveFuelLog();
+    const saved = await apiRequest('/fuel/import', { method: 'POST', body: JSON.stringify({ entries: imported }) });
+    fuelLog = fuelLog.concat(saved);
     render();
   }
 }
@@ -142,9 +140,8 @@ function importFuelCSV(text) {
 // Service
 // ---------------------------------------------------------------------------
 
-function saveService(next) {
-  service = next;
-  saveJSON(STORAGE_KEYS.service, service);
+async function saveService(next) {
+  service = await apiRequest('/service', { method: 'PUT', body: JSON.stringify(next) });
   render();
 }
 
@@ -175,9 +172,20 @@ function getServiceStatus() {
 // Insurance / road tax
 // ---------------------------------------------------------------------------
 
-function saveDocuments(next) {
-  documents = next;
-  saveJSON(STORAGE_KEYS.documents, documents);
+async function saveDocuments(next) {
+  documents = await apiRequest('/documents', { method: 'PUT', body: JSON.stringify(next) });
+  render();
+}
+
+async function addMaintenance(entry) {
+  const saved = await apiRequest('/maintenance', { method: 'POST', body: JSON.stringify(entry) });
+  maintenanceLog.unshift(saved);
+  render();
+}
+
+async function deleteMaintenance(id) {
+  await apiRequest(`/maintenance/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  maintenanceLog = maintenanceLog.filter((entry) => entry.id !== id);
   render();
 }
 
@@ -226,10 +234,13 @@ function render() {
   renderStatTiles();
   renderTimelineChart();
   renderFuelTable();
+  renderEfficiencyChart();
   renderCostChart();
   renderKmChart();
   renderServiceStatus();
   renderDocumentsStatus();
+  renderMaintenanceTable();
+  loadSummary(Number(document.getElementById('summary-year').value));
 }
 
 // Populate the settings forms from saved state once, at startup only. Doing
@@ -240,12 +251,24 @@ function initFormValues() {
   document.getElementById('service-odometer').value = service.lastServiceOdometer || '';
   document.getElementById('insurance-date').value = documents.insuranceDate || '';
   document.getElementById('roadtax-date').value = documents.roadTaxDate || '';
+  document.getElementById('insurance-cost').value = documents.insuranceCost || '';
+  document.getElementById('roadtax-cost').value = documents.roadTaxCost || '';
+  document.getElementById('summary-year').value = new Date().getFullYear();
 }
 
 function renderStatTiles() {
   const mount = document.getElementById('stat-tiles');
   const currentOdo = getCurrentOdometer();
   const svc = getServiceStatus();
+  const fuelRows = computeFuelRows();
+  const efficiencyRows = fuelRows.filter((row) => row.kmPerLitre != null);
+  const averageEfficiency = efficiencyRows.length
+    ? efficiencyRows.reduce((sum, row) => sum + row.kmPerLitre, 0) / efficiencyRows.length
+    : null;
+  const costRows = fuelRows.filter((row) => row.costPerKm != null);
+  const averageCostPerKm = costRows.length
+    ? costRows.reduce((sum, row) => sum + row.costPerKm, 0) / costRows.length
+    : null;
   const tiles = [
     { label: 'Current odometer', value: currentOdo ? `${currentOdo.toLocaleString()} km` : '—', sub: '' },
     {
@@ -254,6 +277,8 @@ function renderStatTiles() {
       sub: svc ? (svc.kmRemaining > 0 ? `${svc.kmRemaining.toLocaleString()} km remaining` : `${Math.abs(svc.kmRemaining).toLocaleString()} km overdue`) : 'Set last service info below',
       level: svc?.level,
     },
+    { label: 'Average efficiency', value: averageEfficiency != null ? `${averageEfficiency.toFixed(2)} km/L` : '—', sub: 'Across completed top-ups' },
+    { label: 'Average fuel cost', value: averageCostPerKm != null ? formatCurrency(averageCostPerKm) : '—', sub: 'Cost per kilometre' },
   ];
   mount.innerHTML = tiles.map((t) => `
     <div class="stat-tile">
@@ -329,6 +354,54 @@ function renderDocumentsStatus() {
   };
 
   mount.innerHTML = row('Insurance', insurance) + row('Road tax', roadTax);
+}
+
+function maintenanceStatus(entry) {
+  const currentOdo = getCurrentOdometer();
+  const days = entry.dueDate
+    ? Math.ceil((new Date(entry.dueDate) - startOfToday()) / 86400000)
+    : null;
+  const km = entry.dueOdometer != null ? entry.dueOdometer - currentOdo : null;
+  const overdue = days != null && days < 0 || km != null && km < 0;
+  const soon = days != null && days <= 30 || km != null && km <= 1000;
+  const level = overdue ? 'critical' : soon ? 'warning' : 'good';
+  const detail = [
+    days != null ? (days < 0 ? `${Math.abs(days)} days overdue` : `${days} days left`) : '',
+    km != null ? (km < 0 ? `${Math.abs(km).toLocaleString()} km overdue` : `${km.toLocaleString()} km left`) : '',
+  ].filter(Boolean).join(' · ');
+  return { level, detail: detail || 'No due date or mileage set' };
+}
+
+function renderMaintenanceTable() {
+  const tbody = document.getElementById('maintenance-tbody');
+  const empty = document.getElementById('maintenance-empty');
+  empty.hidden = maintenanceLog.length !== 0;
+  tbody.innerHTML = maintenanceLog.map((entry) => {
+    const status = maintenanceStatus(entry);
+    const due = [entry.dueDate ? formatDate(new Date(entry.dueDate)) : '', entry.dueOdometer != null ? `${entry.dueOdometer.toLocaleString()} km` : '']
+      .filter(Boolean).join(' · ') || '—';
+    return `<tr>
+      <td>${entry.item}</td>
+      <td>${formatDate(new Date(entry.completedDate))}</td>
+      <td>${formatCurrency(entry.cost)}</td>
+      <td>${due}</td>
+      <td>${badgeHTML(status.level, status.level === 'critical' ? 'Overdue' : status.level === 'warning' ? 'Due soon' : 'OK')}<small>${status.detail}</small></td>
+      <td><button class="row-delete" data-maintenance-id="${entry.id}" aria-label="Delete maintenance item" type="button">×</button></td>
+    </tr>`;
+  }).join('');
+  tbody.querySelectorAll('[data-maintenance-id]').forEach((button) => {
+    button.addEventListener('click', () => deleteMaintenance(button.dataset.maintenanceId));
+  });
+}
+
+async function loadSummary(year) {
+  if (!year) return;
+  const summary = await apiRequest(`/summary?year=${year}`);
+  const mount = document.getElementById('summary-status');
+  const item = (label, value) => `<div class="stat-tile"><div class="label">${label}</div><div class="value">${formatCurrency(value)}</div></div>`;
+  mount.innerHTML = item('Fuel', summary.fuel) + item('Servicing', summary.service)
+    + item('Insurance', summary.insurance) + item('Road tax', summary.roadTax)
+    + item('Total', summary.total);
 }
 
 // ---------------------------------------------------------------------------
@@ -470,6 +543,18 @@ function renderCostChart() {
   renderBarChart(document.getElementById('cost-chart'), points, { valueFormat: (v) => formatCurrency(v) });
 }
 
+function renderEfficiencyChart() {
+  const rows = computeFuelRows().filter((row) => row.kmPerLitre != null);
+  const points = rows.map((row) => ({
+    label: formatDate(new Date(row.date)).replace(/,.*/, ''),
+    value: row.kmPerLitre,
+  }));
+  renderBarChart(document.getElementById('efficiency-chart'), points, {
+    valueFormat: (value) => value.toFixed(2),
+    unit: 'km/L',
+  });
+}
+
 function renderKmChart() {
   const rows = computeFuelRows().filter((r) => r.kmSinceLast != null);
   const points = rows.map((r) => ({ label: formatDate(new Date(r.date)).replace(/,.*/, ''), value: r.kmSinceLast }));
@@ -480,21 +565,21 @@ function renderKmChart() {
 // Event wiring
 // ---------------------------------------------------------------------------
 
-document.getElementById('fuel-form').addEventListener('submit', (evt) => {
+document.getElementById('fuel-form').addEventListener('submit', async (evt) => {
   evt.preventDefault();
   const date = document.getElementById('fuel-date').value;
   const odometer = Number(document.getElementById('fuel-odometer').value);
   const litres = Number(document.getElementById('fuel-litres').value);
   const amount = Number(document.getElementById('fuel-amount').value);
   if (!date || !Number.isFinite(odometer) || !Number.isFinite(litres) || !Number.isFinite(amount)) return;
-  addFuelEntry({ date, odometer, litres, amount });
+  await addFuelEntry({ date, odometer, litres, amount });
   evt.target.reset();
   document.getElementById('fuel-date').focus();
 });
 
 document.getElementById('export-csv').addEventListener('click', exportFuelCSV);
 
-document.getElementById('import-csv').addEventListener('change', (evt) => {
+document.getElementById('import-csv').addEventListener('change', async (evt) => {
   const file = evt.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -503,21 +588,44 @@ document.getElementById('import-csv').addEventListener('change', (evt) => {
   evt.target.value = '';
 });
 
-document.getElementById('service-form').addEventListener('submit', (evt) => {
+document.getElementById('service-form').addEventListener('submit', async (evt) => {
   evt.preventDefault();
   const lastServiceDate = document.getElementById('service-date').value;
   const lastServiceOdometer = Number(document.getElementById('service-odometer').value);
   if (!lastServiceDate || !Number.isFinite(lastServiceOdometer)) return;
-  saveService({ lastServiceDate, lastServiceOdometer });
+  await saveService({ lastServiceDate, lastServiceOdometer });
 });
 
-document.getElementById('documents-form').addEventListener('submit', (evt) => {
+document.getElementById('documents-form').addEventListener('submit', async (evt) => {
   evt.preventDefault();
-  saveDocuments({
+  await saveDocuments({
     insuranceDate: document.getElementById('insurance-date').value,
     roadTaxDate: document.getElementById('roadtax-date').value,
+    insuranceCost: Number(document.getElementById('insurance-cost').value || 0),
+    roadTaxCost: Number(document.getElementById('roadtax-cost').value || 0),
   });
 });
 
-initFormValues();
-render();
+document.getElementById('maintenance-form').addEventListener('submit', async (evt) => {
+  evt.preventDefault();
+  await addMaintenance({
+    item: document.getElementById('maintenance-item').value,
+    completedDate: document.getElementById('maintenance-completed-date').value,
+    cost: Number(document.getElementById('maintenance-cost').value),
+    dueDate: document.getElementById('maintenance-due-date').value,
+    dueOdometer: document.getElementById('maintenance-due-odometer').value || null,
+  });
+  evt.target.reset();
+});
+
+document.getElementById('summary-form').addEventListener('submit', (evt) => {
+  evt.preventDefault();
+  loadSummary(Number(document.getElementById('summary-year').value));
+});
+
+loadState().then(() => {
+  initFormValues();
+  render();
+}).catch((error) => {
+  document.querySelector('.app').insertAdjacentHTML('afterbegin', `<p class="hint">Unable to load saved data: ${error.message}</p>`);
+});

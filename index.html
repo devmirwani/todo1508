@@ -63,6 +63,10 @@
 
       <div class="fuel-charts">
         <div class="chart-block">
+          <h3>Fuel efficiency over time (km / L)</h3>
+          <div id="efficiency-chart" class="chart-mount"></div>
+        </div>
+        <div class="chart-block">
           <h3>Amount per top-up</h3>
           <div id="cost-chart" class="chart-mount"></div>
         </div>
@@ -89,6 +93,36 @@
     </section>
 
     <section class="card">
+      <h2>Maintenance log</h2>
+      <p class="hint">Record completed work and when the next service is due.</p>
+      <form id="maintenance-form" class="grid-form">
+        <label class="field-1">Maintenance item
+          <input type="text" id="maintenance-item" placeholder="e.g. Oil and filter" required />
+        </label>
+        <label class="field-2">Completed date
+          <input type="date" id="maintenance-completed-date" required />
+        </label>
+        <label class="field-3">Cost
+          <input type="number" id="maintenance-cost" min="0" step="0.01" placeholder="e.g. 120.00" required />
+        </label>
+        <label class="field-4">Next due date
+          <input type="date" id="maintenance-due-date" />
+        </label>
+        <label class="field-5">Next due odometer (km)
+          <input type="number" id="maintenance-due-odometer" min="0" step="1" placeholder="Optional" />
+        </label>
+        <button type="submit">Add maintenance</button>
+      </form>
+      <div class="table-wrap">
+        <table id="maintenance-table">
+          <thead><tr><th>Item</th><th>Completed</th><th>Cost</th><th>Next due</th><th>Status</th><th></th></tr></thead>
+          <tbody id="maintenance-tbody"></tbody>
+        </table>
+        <p id="maintenance-empty" class="empty-state" hidden>No maintenance items yet.</p>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>Insurance &amp; Road Tax</h2>
       <form id="documents-form" class="grid-form">
         <label class="field-7">Insurance due date
@@ -97,9 +131,26 @@
         <label class="field-8">Road tax due date
           <input type="date" id="roadtax-date" />
         </label>
+        <label class="field-9">Annual insurance cost
+          <input type="number" id="insurance-cost" min="0" step="0.01" placeholder="e.g. 650.00" />
+        </label>
+        <label class="field-10">Annual road tax cost
+          <input type="number" id="roadtax-cost" min="0" step="0.01" placeholder="e.g. 180.00" />
+        </label>
         <button type="submit">Save</button>
       </form>
       <div id="documents-status" class="status-block"></div>
+    </section>
+
+    <section class="card">
+      <h2>Yearly cost summary</h2>
+      <form id="summary-form" class="grid-form">
+        <label>Year
+          <input type="number" id="summary-year" min="2000" max="2100" step="1" required />
+        </label>
+        <button type="submit">Update summary</button>
+      </form>
+      <div id="summary-status" class="stat-tiles"></div>
     </section>
   </main>
 
