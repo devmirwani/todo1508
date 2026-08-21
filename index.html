@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quotes &amp; Invoices</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1>Quotes &amp; Invoices</h1>
+      <nav class="tabs" id="tabs">
+        <button class="tab-btn active" data-view="dashboard">Dashboard</button>
+        <button class="tab-btn" data-view="clients">Clients</button>
+        <button class="tab-btn" data-view="catalogue">Catalogue</button>
+        <button class="tab-btn" data-view="quotations">Quotations</button>
+        <button class="tab-btn" data-view="invoices">Invoices</button>
+        <button class="tab-btn" data-view="ageing">Ageing Report</button>
+        <button class="tab-btn" data-view="settings">Settings</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- Dashboard -->
+      <section id="view-dashboard" class="view active">
+        <div class="card">
+          <h2>Overview</h2>
+          <div id="stat-tiles" class="stat-tiles"></div>
+        </div>
+        <div class="card">
+          <h2>Recent activity</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Type</th><th>Number</th><th>Client</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
+              <tbody id="recent-tbody"></tbody>
+            </table>
+            <p id="recent-empty" class="empty-state" hidden>Nothing yet — add a client and catalogue item to get started.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clients -->
+      <section id="view-clients" class="view">
+        <div class="card">
+          <div class="card-head">
+            <h2>Clients</h2>
+            <button type="button" class="btn-primary" id="new-client-btn">+ New client</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Tax ID</th><th></th></tr></thead>
+              <tbody id="clients-tbody"></tbody>
+            </table>
+            <p id="clients-empty" class="empty-state" hidden>No clients yet — add your first client above.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Catalogue -->
+      <section id="view-catalogue" class="view">
+        <div class="card">
+          <div class="card-head">
+            <h2>Product &amp; Service Catalogue</h2>
+            <button type="button" class="btn-primary" id="new-item-btn">+ New item</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Description</th><th>Unit price</th><th>Unit</th><th>Tax %</th><th></th></tr></thead>
+              <tbody id="catalogue-tbody"></tbody>
+            </table>
+            <p id="catalogue-empty" class="empty-state" hidden>No catalogue items yet — add your first product or service above.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quotations -->
+      <section id="view-quotations" class="view">
+        <div class="card">
+          <div class="card-head">
+            <h2>Quotations</h2>
+            <button type="button" class="btn-primary" id="new-quotation-btn">+ New quotation</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Number</th><th>Client</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr></thead>
+              <tbody id="quotations-tbody"></tbody>
+            </table>
+            <p id="quotations-empty" class="empty-state" hidden>No quotations yet — create your first quotation above.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Invoices -->
+      <section id="view-invoices" class="view">
+        <div class="card">
+          <div class="card-head">
+            <h2>Invoices</h2>
+            <button type="button" class="btn-primary" id="new-invoice-btn">+ New invoice</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Number</th><th>Client</th><th>Date</th><th>Due</th><th>Total</th><th>Status</th><th></th></tr></thead>
+              <tbody id="invoices-tbody"></tbody>
+            </table>
+            <p id="invoices-empty" class="empty-state" hidden>No invoices yet — convert a quotation or create one directly.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ageing report -->
+      <section id="view-ageing" class="view">
+        <div class="card">
+          <h2>Ageing Report</h2>
+          <p class="hint">Unpaid invoices grouped by client, bucketed by days past due.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Client</th><th>Current</th><th>1&ndash;30</th><th>31&ndash;60</th><th>61&ndash;90</th><th>90+</th><th>Total owed</th></tr></thead>
+              <tbody id="ageing-tbody"></tbody>
+              <tfoot id="ageing-tfoot"></tfoot>
+            </table>
+            <p id="ageing-empty" class="empty-state" hidden>Nothing outstanding — every invoice is paid or in draft.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="view-settings" class="view">
+        <div class="card">
+          <h2>Company &amp; Defaults</h2>
+          <form id="settings-form" class="grid-form">
+            <label class="field-1">Company name
+              <input type="text" id="set-company-name" required />
+            </label>
+            <label class="field-2">Company email
+              <input type="email" id="set-company-email" />
+            </label>
+            <label class="field-3">Company phone
+              <input type="text" id="set-company-phone" />
+            </label>
+            <label class="field-4">Currency symbol
+              <input type="text" id="set-currency" maxlength="4" required />
+            </label>
+            <label class="field-5">Default tax rate (%)
+              <input type="number" id="set-tax-rate" min="0" step="0.01" required />
+            </label>
+            <label class="field-6">Payment terms (days)
+              <input type="number" id="set-payment-terms" min="0" step="1" required />
+            </label>
+            <label class="field-7" style="grid-column: 1 / -1;">Company address
+              <textarea id="set-company-address" rows="2"></textarea>
+            </label>
+            <button type="submit">Save settings</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Invoice numbering</h2>
+          <p class="hint">Sequential per calendar year, generated automatically when an invoice or quotation is created.</p>
+          <div id="counters-block" class="status-block"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal overlay (reused for all forms) -->
+  <div id="modal-overlay" class="modal-overlay" hidden>
+    <div class="modal-box" id="modal-box"></div>
+  </div>
+
+  <!-- Hidden document root used for print / PDF -->
+  <div id="print-root"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
