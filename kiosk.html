@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Kiosk</title>
+<link rel="stylesheet" href="kiosk.css">
+</head>
+<body>
+  <main class="kiosk">
+    <h1>Clock In / Out</h1>
+    <p class="subtitle">Scan your QR code or tap your name below</p>
+    <div class="kiosk-time" id="kiosk-time"></div>
+
+    <section class="scan-card">
+      <div class="video-wrap" id="video-wrap">
+        <video id="scan-video" autoplay muted playsinline></video>
+        <div class="scan-frame"></div>
+      </div>
+      <p class="scan-hint" id="scan-hint">Starting camera…</p>
+    </section>
+
+    <section class="scan-card manual-section">
+      <h2>Or tap your name</h2>
+      <input type="text" id="employee-search" class="employee-search" placeholder="Search name…" />
+      <div class="employee-grid" id="employee-grid"></div>
+    </section>
+
+    <div class="kiosk-footer">
+      <a href="index.html">← Back to admin dashboard</a>
+    </div>
+  </main>
+
+  <div class="confirm-overlay hidden" id="confirm-overlay">
+    <div class="icon" id="confirm-icon">✅</div>
+    <div class="name" id="confirm-name"></div>
+    <div class="action" id="confirm-action"></div>
+    <button type="button" id="confirm-dismiss">Dismiss</button>
+  </div>
+
+  <script src="kiosk.js"></script>
+</body>
+</html>

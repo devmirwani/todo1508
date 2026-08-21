@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Employee Attendance</title>
+  <link rel="stylesheet" href="style.css?v=calendar-2">
+</head>
+<body>
+  <main class="app">
+    <h1>Employee Attendance</h1>
+    <p class="tagline">Clock in/out from the browser · shared SQLite attendance records.</p>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" data-tab="clock">Clock</button>
+      <button type="button" class="tab-btn" data-tab="dashboard">Dashboard</button>
+      <button type="button" class="tab-btn" data-tab="employees">Employees</button>
+      <button type="button" class="tab-btn" data-tab="admin">Admin</button>
+    </nav>
+
+    <!-- Clock tab -->
+    <div id="tab-clock" class="tab-panel active">
+      <section class="card clock-card">
+        <h2>Clock in / out</h2>
+        <select id="clock-employee" class="grid-form" style="margin: 0 auto 16px; display:block; max-width:280px; padding:9px 12px; border:1px solid var(--border-strong); border-radius:8px; background:transparent; color:var(--text);"></select>
+        <div class="clock-time" id="clock-time"></div>
+        <div class="clock-date" id="clock-date"></div>
+        <div class="clock-status-line" id="clock-status-line"></div>
+        <div class="clock-remark">
+          <input type="text" id="clock-remark" placeholder="Optional remark (e.g. working from client site)" maxlength="140" />
+        </div>
+        <div class="clock-actions" style="margin-top:16px;">
+          <button type="button" id="clock-in-btn" class="clock-in-btn">Clock in</button>
+          <button type="button" id="clock-out-btn" class="clock-out-btn">Clock out</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Dashboard tab -->
+    <div id="tab-dashboard" class="tab-panel">
+      <section class="card">
+        <h2>Today</h2>
+        <p class="hint" id="weekend-note" hidden>Today is a weekend — no one is expected to clock in.</p>
+        <div class="today-columns">
+          <div class="today-col">
+            <h3><span class="badge present">Present</span><span class="count" id="present-count">0</span></h3>
+            <ul class="today-list" id="present-list"></ul>
+          </div>
+          <div class="today-col">
+            <h3><span class="badge late">Late</span><span class="count" id="late-count">0</span></h3>
+            <ul class="today-list" id="late-list"></ul>
+          </div>
+          <div class="today-col">
+            <h3><span class="badge absent">Absent</span><span class="count" id="absent-count">0</span></h3>
+            <ul class="today-list" id="absent-list"></ul>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:12px;">"Absent" reflects real-time status — it just means no clock-in yet today, so it can still change.</p>
+      </section>
+
+      <section class="card">
+        <h2>Monthly calendar</h2>
+        <div class="calendar-header">
+          <select id="calendar-employee"></select>
+          <div class="month-nav">
+            <button type="button" id="calendar-prev" aria-label="Previous month">‹</button>
+            <span class="month-label" id="calendar-month-label"></span>
+            <button type="button" id="calendar-next" aria-label="Next month">›</button>
+          </div>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+        <div class="calendar-legend">
+          <span><span class="dot" style="background:var(--status-present)"></span>Present</span>
+          <span><span class="dot" style="background:var(--status-late)"></span>Late</span>
+          <span><span class="dot" style="background:var(--status-absent)"></span>Absent</span>
+          <span><span class="dot" style="background:var(--status-weekend)"></span>Weekend</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Total hours summary</h2>
+        <div class="calendar-header">
+          <div class="month-nav">
+            <button type="button" id="summary-prev" aria-label="Previous month">‹</button>
+            <span class="month-label" id="summary-month-label"></span>
+            <button type="button" id="summary-next" aria-label="Next month">›</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Employee</th><th>Total hours</th><th>Present</th><th>Late</th><th>Absent</th></tr></thead>
+            <tbody id="summary-tbody"></tbody>
+          </table>
+          <p id="summary-empty" class="empty-state" hidden>No employees yet.</p>
+        </div>
+        <div class="csv-actions">
+          <button type="button" id="export-summary-csv">Export summary CSV</button>
+          <button type="button" id="export-events-csv">Export raw events CSV</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Employees tab -->
+    <div id="tab-employees" class="tab-panel">
+      <section class="card">
+        <h2>Employees</h2>
+        <form id="add-employee-form" class="grid-form">
+          <label class="field-1">Name
+            <input type="text" id="new-employee-name" placeholder="e.g. Priya Sharma" required />
+          </label>
+          <button type="submit">Add employee</button>
+        </form>
+        <ul class="employee-list" id="employee-list"></ul>
+        <p id="employees-empty" class="empty-state" hidden>No employees yet — add one above.</p>
+        <div class="csv-actions">
+          <button type="button" id="print-all-qr">Print all QR codes</button>
+        </div>
+        <p class="hint" style="margin-top:8px;">Stretch goal: each employee gets a QR code (encoding their ID). Scan it at <a href="kiosk.html">kiosk.html</a> on a shared tablet to clock in/out. See README.md for camera/hosting requirements.</p>
+      </section>
+    </div>
+
+    <!-- Admin tab -->
+    <div id="tab-admin" class="tab-panel">
+      <section class="card">
+        <h2>Rule engine</h2>
+        <form id="late-threshold-form" class="grid-form">
+          <label class="field-2">Late after
+            <input type="time" id="late-threshold" required />
+          </label>
+          <button type="submit">Save</button>
+        </form>
+        <p class="hint">Anyone clocking in after this time is automatically flagged as late. Only applies to new clock-ins going forward.</p>
+      </section>
+
+      <section class="card">
+        <h2>Records &amp; overrides</h2>
+        <div class="calendar-header">
+          <select id="admin-filter-employee"></select>
+          <button type="button" class="btn" id="add-event-btn" style="margin-left:auto;">Add record</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Employee</th><th>Date</th><th>Type</th><th>Time</th><th>Status</th><th>Remark</th><th>Source</th><th></th></tr></thead>
+            <tbody id="admin-tbody"></tbody>
+          </table>
+          <p id="admin-empty" class="empty-state" hidden>No clock records yet.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Audit log</h2>
+        <p class="hint">Every admin add / edit / delete requires a reason, logged here.</p>
+        <ul class="audit-list" id="audit-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- Day detail modal -->
+  <div class="modal-backdrop hidden" id="day-detail-modal">
+    <div class="modal" id="day-detail-body"></div>
+  </div>
+
+  <!-- QR modal -->
+  <div class="modal-backdrop hidden" id="qr-modal">
+    <div class="modal" id="qr-modal-body"></div>
+  </div>
+
+  <!-- Add/edit event modal -->
+  <div class="modal-backdrop hidden" id="event-modal">
+    <div class="modal">
+      <h3 id="event-modal-title">Add clock record</h3>
+      <form id="event-modal-form">
+        <div class="modal-field">
+          <label>Employee</label>
+          <select id="modal-employee" required></select>
+        </div>
+        <div class="modal-field">
+          <label>Date</label>
+          <input type="date" id="modal-date" required />
+        </div>
+        <div class="modal-field">
+          <label>Type</label>
+          <select id="modal-type">
+            <option value="in">Clock in</option>
+            <option value="out">Clock out</option>
+          </select>
+        </div>
+        <div class="modal-field">
+          <label>Time</label>
+          <input type="time" id="modal-time" required />
+        </div>
+        <div class="modal-field">
+          <label>Remark</label>
+          <input type="text" id="modal-remark" maxlength="140" />
+        </div>
+        <div class="modal-field">
+          <label>Reason for this change (required)</label>
+          <textarea id="modal-reason" required placeholder="e.g. forgot to clock out, correcting per manager approval"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="event-modal-cancel">Cancel</button>
+          <button type="submit" class="btn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
